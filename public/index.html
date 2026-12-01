@@ -243,7 +243,7 @@ function setPos(lat, lng, zoom){
   progress();
 }
 if (window.L){
-  map = L.map('map').setView([-17.7833, -63.1821], 12);
+  map = L.map('map').setView([-17.3895, -66.1568], 12);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap'}).addTo(map);
   map.on('click', function(e){ setPos(e.latlng.lat, e.latlng.lng); });
 } else {
@@ -302,7 +302,7 @@ $('f').addEventListener('submit', function(ev){
   show('Enviando tus datos y fotos. Puede tardar un poco si la señal es débil.', 'info');
   function fail(m){ btn.disabled = false; btn.innerHTML = 'Volver a intentar enviar'; show(m || 'No se pudo enviar. Revisa tu internet y toca el botón otra vez. Tus datos no se perdieron.', 'err'); }
   if (!SUPABASE_URL || !SUPABASE_KEY) return fail('El formulario todavía no está configurado. Avisa al encargado.');
-  var base = SUPABASE_URL.replace(//$/, ''), id = SUBMIT_ID;
+  var base = SUPABASE_URL.replace(/[/]+$/, ''), id = SUBMIT_ID;
   function toBlob(d){ var b = atob(d.split(',')[1]), u = new Uint8Array(b.length); for (var i=0;i<b.length;i++) u[i] = b.charCodeAt(i); return new Blob([u], {type:'image/jpeg'}); }
   function call(method, url, body, headers, cb){
     var x = new XMLHttpRequest(); x.open(method, base + url); x.timeout = 120000;
