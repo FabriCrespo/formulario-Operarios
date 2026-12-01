@@ -176,8 +176,11 @@ noscript{display:block;padding:16px;background:#fdecea;color:#a12c1f;font-weight
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function(){
-// URL del backend (vacío = servidor local /api/guardar). Se reemplazará por Firebase.
-var API_URL = '';
+// Configuración de Supabase (ver supabase/setup.sql)
+var SUPABASE_URL = '';   // Ej.: https://abcdxyz.supabase.co
+var SUPABASE_KEY = '';   // clave "anon" / publishable (es pública por diseño; la seguridad la dan las reglas del SQL)
+var SUBMIT_ID = (function(){ var a = new Uint8Array(16); (window.crypto||window.msCrypto).getRandomValues(a); a[6]=(a[6]&15)|64; a[8]=(a[8]&63)|128;
+  var h = []; for (var i=0;i<16;i++) h.push((a[i]+256).toString(16).slice(1)); return h.slice(0,4).join('')+'-'+h.slice(4,6).join('')+'-'+h.slice(6,8).join('')+'-'+h.slice(8,10).join('')+'-'+h.slice(10).join(''); })();
 var SK = ['Electricista','Pintor','Albañil','Plomero','Soldador','Carpintero','Mecánico','Operador de maquinaria','Chofer','Ayudante general'];
 function $(id){ return document.getElementById(id); }
 
@@ -297,20 +300,36 @@ $('f').addEventListener('submit', function(ev){
   if (val('otras')) hab.push(val('otras'));
   var btn = $('send'); btn.disabled = true; btn.innerHTML = 'Enviando… no cierres la página';
   show('Enviando tus datos y fotos. Puede tardar un poco si la señal es débil.', 'info');
-  var body = JSON.stringify({ nombre:val('nombre'), edad:val('edad'), celular:val('celular'), direccion:val('dir'), latitud:pos.lat, longitud:pos.lng,
-    referencia:val('ref'), contacto_nombre:val('cnom'), contacto_telefono:val('ctel'), habilidades:hab, ci_frente:photos.ci1, ci_reverso:photos.ci2 });
   function fail(m){ btn.disabled = false; btn.innerHTML = 'Volver a intentar enviar'; show(m || 'No se pudo enviar. Revisa tu internet y toca el botón otra vez. Tus datos no se perdieron.', 'err'); }
-  var x = new XMLHttpRequest();
-  x.open('POST', API_URL || '/api/guardar'); x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8'); x.timeout = 120000;
-  x.onload = function(){
-    var j = {}; try { j = JSON.parse(x.responseText); } catch(e){}
-    if (x.status >= 200 && x.status < 300 && j.ok){
-      try { localStorage.removeItem('form_borrador'); } catch(e){}
-      $('f').style.display = 'none'; $('done').style.display = 'block'; $('barfill').style.width = '100%'; window.scrollTo(0,0);
-    } else fail(j.error);
-  };
-  x.onerror = x.ontimeout = function(){ fail(); };
-  x.send(body);
+  if (!SUPABASE_URL || !SUPABASE_KEY) return fail('El formulario todavía no está configurado. Avisa al encargado.');
+  var base = SUPABASE_URL.replace(//$/, ''), id = SUBMIT_ID;
+  function toBlob(d){ var b = atob(d.split(',')[1]), u = new Uint8Array(b.length); for (var i=0;i<b.length;i++) u[i] = b.charCodeAt(i); return new Blob([u], {type:'image/jpeg'}); }
+  function call(method, url, body, headers, cb){
+    var x = new XMLHttpRequest(); x.open(method, base + url); x.timeout = 120000;
+    x.setRequestHeader('apikey', SUPABASE_KEY); x.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
+    for (var k in headers) x.setRequestHeader(k, headers[k]);
+    x.onload = function(){ cb(x.status); }; x.onerror = x.ontimeout = function(){ cb(0); };
+    x.send(body);
+  }
+  function upload(dataUrl, name, cb){
+    if (!dataUrl) return cb(true);
+    call('POST', '/storage/v1/object/carnets/' + id + '/' + name, toBlob(dataUrl), {'Content-Type':'image/jpeg','x-upsert':'false'}, function(st){ cb(st >= 200 && st < 300 || st === 400 || st === 409); });
+  }
+  upload(photos.ci1, 'frente.jpg', function(ok1){
+    if (!ok1) return fail();
+    upload(photos.ci2, 'reverso.jpg', function(ok2){
+      if (!ok2) return fail();
+      var row = { id:id, nombre:val('nombre'), edad:+val('edad'), celular:val('celular'), direccion:val('dir'), latitud:pos.lat, longitud:pos.lng,
+        referencia:val('ref'), contacto_nombre:val('cnom'), contacto_telefono:val('ctel'), habilidades:hab.join('; '),
+        ci_frente:id + '/frente.jpg', ci_reverso:photos.ci2 ? id + '/reverso.jpg' : null };
+      call('POST', '/rest/v1/personal', JSON.stringify(row), {'Content-Type':'application/json','Prefer':'return=minimal'}, function(st){
+        if ((st >= 200 && st < 300) || st === 409){
+          try { localStorage.removeItem('form_borrador'); } catch(e){}
+          $('f').style.display = 'none'; $('done').style.display = 'block'; $('barfill').style.width = '100%'; window.scrollTo(0,0);
+        } else fail();
+      });
+    });
+  });
 });
 progress();
 })();
