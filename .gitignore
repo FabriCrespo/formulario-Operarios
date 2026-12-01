@@ -2,3 +2,5 @@ datos.csv
 fotos/
 node_modules/
 exportacion/
+scripts/serviceAccount.json
+scripts/node_modules/
