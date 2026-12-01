@@ -259,14 +259,22 @@ $('gps').onclick = function(){
   }, {enableHighAccuracy:true, timeout:20000, maximumAge:60000});
 };
 
-// ---- Fotos: se reducen a 1400 px antes de enviar
+// ---- Fotos: se comprimen hasta pesar poco (Firestore admite 1 MB por registro)
+var MAX_CHARS = 380000;
 function toDataUrl(file, ok, fail){
   var U = window.URL || window.webkitURL, img = new Image(), url = U.createObjectURL(file);
   img.onload = function(){
-    var k = Math.min(1, 1400 / Math.max(img.width, img.height));
-    var c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    U.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.85));
+    var side = 1280, q = 0.72, out = '';
+    for (var tries = 0; tries < 12; tries++){
+      var k = Math.min(1, side / Math.max(img.width, img.height));
+      var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width*k)); c.height = Math.max(1, Math.round(img.height*k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', q);
+      if (out.length <= MAX_CHARS) break;
+      if (q > 0.45) q -= 0.1; else side = Math.round(side * 0.82);
+    }
+    U.revokeObjectURL(url);
+    if (out.length > MAX_CHARS) fail(); else ok(out);
   };
   img.onerror = function(){ fail(); };
   img.src = url;
@@ -299,37 +307,25 @@ $('f').addEventListener('submit', function(ev){
   var btn = $('send'); btn.disabled = true; btn.innerHTML = 'Enviando… no cierres la página';
   show('Enviando tus datos y fotos. Puede tardar un poco si la señal es débil.', 'info');
   function fail(m){ btn.disabled = false; btn.innerHTML = 'Volver a intentar enviar'; show(m || 'No se pudo enviar. Revisa tu internet y toca el botón otra vez. Tus datos no se perdieron.', 'err'); }
-  var FB_KEY = 'AIzaSyBHC3F3AnTQ8f2ojt6egl0k3dQpeAaStnc', FB_PROJECT = 'form-operarios', FB_BUCKET = 'form-operarios.firebasestorage.app', id = SUBMIT_ID;
-  function toBlob(d){ var b = atob(d.split(',')[1]), u = new Uint8Array(b.length); for (var i=0;i<b.length;i++) u[i] = b.charCodeAt(i); return new Blob([u], {type:'image/jpeg'}); }
-  function call(url, body, ctype, cb){
-    var x = new XMLHttpRequest(); x.open('POST', url); x.timeout = 120000; x.setRequestHeader('Content-Type', ctype);
-    x.onload = function(){ cb(x.status); }; x.onerror = x.ontimeout = function(){ cb(0); };
-    x.send(body);
-  }
-  function upload(dataUrl, name, cb){
-    if (!dataUrl) return cb(true);
-    call('https://firebasestorage.googleapis.com/v0/b/' + FB_BUCKET + '/o?name=' + encodeURIComponent('carnets/' + id + '/' + name), toBlob(dataUrl), 'image/jpeg',
-      function(st){ cb(st >= 200 && st < 300); });
-  }
+  var FB_KEY = 'AIzaSyBHC3F3AnTQ8f2ojt6egl0k3dQpeAaStnc', FB_PROJECT = 'form-operarios', id = SUBMIT_ID;
   var S = function(v){ return {stringValue: String(v)}; };
-  upload(photos.ci1, 'frente.jpg', function(ok1){
-    if (!ok1) return fail();
-    upload(photos.ci2, 'reverso.jpg', function(ok2){
-      if (!ok2) return fail();
-      var f = { nombre:S(val('nombre')), edad:{integerValue:String(parseInt(val('edad'),10))}, celular:S(val('celular')), direccion:S(val('dir')),
-        latitud:{doubleValue:pos.lat}, longitud:{doubleValue:pos.lng}, referencia:S(val('ref')), contacto_nombre:S(val('cnom')),
-        contacto_telefono:S(val('ctel')), habilidades:S(hab.join('; ')), ci_frente:S('carnets/' + id + '/frente.jpg'),
-        creado:{timestampValue:new Date().toISOString()} };
-      if (photos.ci2) f.ci_reverso = S('carnets/' + id + '/reverso.jpg');
-      call('https://firestore.googleapis.com/v1/projects/' + FB_PROJECT + '/databases/(default)/documents/personal?documentId=' + id + '&key=' + FB_KEY,
-        JSON.stringify({fields:f}), 'application/json', function(st){
-        if ((st >= 200 && st < 300) || st === 409){
-          try { localStorage.removeItem('form_borrador'); } catch(e){}
-          $('f').style.display = 'none'; $('done').style.display = 'block'; $('barfill').style.width = '100%'; window.scrollTo(0,0);
-        } else fail();
-      });
-    });
-  });
+  var b64 = function(d){ return d.split(',')[1]; };
+  var f = { nombre:S(val('nombre')), edad:{integerValue:String(parseInt(val('edad'),10))}, celular:S(val('celular')), direccion:S(val('dir')),
+    latitud:{doubleValue:pos.lat}, longitud:{doubleValue:pos.lng}, referencia:S(val('ref')), contacto_nombre:S(val('cnom')),
+    contacto_telefono:S(val('ctel')), habilidades:S(hab.join('; ')), ci_frente:S(b64(photos.ci1)),
+    creado:{timestampValue:new Date().toISOString()} };
+  if (photos.ci2) f.ci_reverso = S(b64(photos.ci2));
+  var x = new XMLHttpRequest();
+  x.open('POST', 'https://firestore.googleapis.com/v1/projects/' + FB_PROJECT + '/databases/(default)/documents/personal?documentId=' + id + '&key=' + FB_KEY);
+  x.setRequestHeader('Content-Type', 'application/json'); x.timeout = 120000;
+  x.onload = function(){
+    if ((x.status >= 200 && x.status < 300) || x.status === 409){
+      try { localStorage.removeItem('form_borrador'); } catch(e){}
+      $('f').style.display = 'none'; $('done').style.display = 'block'; $('barfill').style.width = '100%'; window.scrollTo(0,0);
+    } else fail();
+  };
+  x.onerror = x.ontimeout = function(){ fail(); };
+  x.send(JSON.stringify({fields:f}));
 });
 progress();
 })();

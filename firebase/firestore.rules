@@ -15,7 +15,8 @@ service cloud.firestore {
         && request.resource.data.habilidades is string && request.resource.data.habilidades.size() <= 500
         && request.resource.data.latitud is number && request.resource.data.latitud >= -90 && request.resource.data.latitud <= 90
         && request.resource.data.longitud is number && request.resource.data.longitud >= -180 && request.resource.data.longitud <= 180
-        && request.resource.data.ci_frente is string && request.resource.data.ci_frente.size() <= 200
+        && request.resource.data.ci_frente is string && request.resource.data.ci_frente.size() <= 400000
+        && (!('ci_reverso' in request.resource.data) || (request.resource.data.ci_reverso is string && request.resource.data.ci_reverso.size() <= 400000))
         && request.resource.data.creado is timestamp;
       allow read, update, delete: if false;
     }

@@ -7,15 +7,14 @@
 import fs from 'node:fs'; import path from 'node:path';
 import admin from 'firebase-admin';
 const sa = JSON.parse(fs.readFileSync(new URL('./serviceAccount.json', import.meta.url), 'utf8'));
-admin.initializeApp({ credential: admin.credential.cert(sa), storageBucket: 'form-operarios.firebasestorage.app' });
+admin.initializeApp({ credential: admin.credential.cert(sa) });
 const OUT = 'exportacion', FOTOS = path.join(OUT, 'fotos'); fs.mkdirSync(FOTOS, { recursive: true });
-const bucket = admin.storage().bucket();
 const snap = await admin.firestore().collection('personal').orderBy('creado').get();
 
-async function bajar(p) {
-  if (!p) return '';
-  const name = p.replace(/\//g, '_'), local = path.join(FOTOS, name);
-  try { if (!fs.existsSync(local)) await bucket.file(p).download({ destination: local }); return 'fotos/' + name; } catch { return 'ERROR'; }
+async function bajar(b64, name) {
+  if (!b64) return '';
+  fs.writeFileSync(path.join(FOTOS, name), Buffer.from(b64, 'base64'));
+  return 'fotos/' + name;
 }
 const cell = v => { let s = String(v ?? '').replace(/\r?\n/g, ' ').trim(); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
 const cols = ['fecha','nombre','edad','celular','direccion','latitud','longitud','mapa','referencia','contacto_nombre','contacto_telefono','habilidades','ci_frente','ci_reverso'];
