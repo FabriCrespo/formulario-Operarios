@@ -3,151 +3,317 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14573a">
 <title>Actualización de datos del personal</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-*{box-sizing:border-box}
-body{margin:0;font:16px/1.5 system-ui,Segoe UI,sans-serif;background:#f4f5f2;color:#1d2420}
-main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:1.5rem;margin:0 0 6px}
-.mute{color:#5d665f;font-size:.92rem}
-fieldset{border:1px solid #d5d8d0;background:#fff;border-radius:10px;padding:14px;margin:16px 0;display:flex;flex-direction:column;gap:12px;min-width:0}
-legend{font-weight:700;padding:0 6px}
-label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.95rem}
-input[type=text],input[type=number],input[type=tel],textarea{font:inherit;padding:11px;border:1px solid #c5c9c0;border-radius:8px;width:100%}
-textarea{min-height:70px}
-.req::after{content:" *";color:#b3341a}
-#map{height:300px;border-radius:8px;border:1px solid #c5c9c0}
-.coords{font-size:.9rem;color:#5d665f}.coords.ok{color:#1f6b4a;font-weight:600}
-.skills{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.chip{flex-direction:row;align-items:center;gap:8px;font-weight:400;border:1px solid #c5c9c0;border-radius:8px;padding:10px}
-.chip input{width:18px;height:18px}
-button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:14px;background:#1f6b4a;color:#fff;width:100%;cursor:pointer}
-button.sec{background:#fff;color:#1f6b4a;border:1px solid #1f6b4a;padding:10px}
-button:disabled{opacity:.6}
-.msg{padding:12px;border-radius:8px;margin:12px 0}.err{border:1px solid #b3341a;color:#b3341a;background:#fff}.ok{background:#e3f1e8}
-.prev{max-width:160px;max-height:110px;border-radius:6px;display:none}
+*{-webkit-box-sizing:border-box;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:18px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#eef2ee;color:#1b231e}
+.top{background:#14573a;color:#fff;padding:18px 16px 22px}
+.top h1{font-size:1.35rem;line-height:1.25;margin:0 auto 4px;max-width:600px}
+.top p{margin:0 auto;max-width:600px;font-size:.95rem;opacity:.92}
+main{max-width:600px;margin:0 auto;padding:0 12px 40px}
+.card{background:#fff;border-radius:16px;padding:16px;margin:14px 0;-webkit-box-shadow:0 1px 4px rgba(0,0,0,.12);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card h2{font-size:1.15rem;margin:0 0 12px;color:#14573a}
+.num{display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:50%;background:#14573a;color:#fff;font-size:.95rem;margin-right:8px}
+.field{margin:0 0 14px}
+.field:last-child{margin-bottom:0}
+label.l,div.l{display:block;font-weight:700;margin-bottom:5px}
+.req:after{content:" *";color:#c0392b}
+.hint{display:block;font-weight:400;font-size:.88rem;color:#5b665f}
+input[type=text],input[type=number],input[type=tel],textarea{display:block;width:100%;font:inherit;font-size:18px;padding:13px 12px;border:2px solid #b9c3bb;border-radius:12px;background:#fff;color:#1b231e;-webkit-appearance:none;appearance:none}
+textarea{min-height:84px;resize:vertical}
+input:focus,textarea:focus{outline:0;border-color:#14573a;-webkit-box-shadow:0 0 0 3px rgba(20,87,58,.2);box-shadow:0 0 0 3px rgba(20,87,58,.2)}
+.bad{border-color:#c0392b!important;background:#fff6f5}
+.errtxt{display:none;color:#c0392b;font-size:.9rem;font-weight:600;margin-top:4px}
+.bad+.errtxt,.show-err{display:block}
+.btn{display:block;width:100%;font:inherit;font-weight:700;font-size:1.05rem;border:0;border-radius:14px;padding:16px;background:#14573a;color:#fff;text-align:center;cursor:pointer;-webkit-appearance:none;min-height:56px}
+.btn:active{background:#0e3f2a}
+.btn.sec{background:#fff;color:#14573a;border:2px solid #14573a}
+.btn[disabled]{opacity:.6}
+.photo{border:2px dashed #9fb0a4;border-radius:14px;padding:12px;text-align:center;background:#f7faf7}
+.photo.bad{border-color:#c0392b;background:#fff6f5}
+.photo img{display:none;max-width:100%;max-height:200px;border-radius:10px;margin:0 auto 10px}
+.photo input[type=file]{position:absolute;left:-9999px}
+.photo .ok{display:none;color:#14573a;font-weight:700;margin-bottom:8px}
+.photo.has .ok,.photo.has img{display:block}
+#map{height:280px;border-radius:12px;border:2px solid #b9c3bb;margin-top:10px;background:#dde5dd}
+.coords{margin-top:8px;font-size:.95rem;color:#5b665f}
+.coords.ok{color:#14573a;font-weight:700}
+.skills{margin:0 -4px;font-size:0}
+.chip{display:inline-block;width:50%;padding:4px;vertical-align:top;font-size:16px}
+.chip span{display:block;border:2px solid #b9c3bb;border-radius:12px;padding:13px 8px 13px 44px;position:relative;background:#fff;min-height:52px;font-weight:600}
+.chip input{position:absolute;left:-9999px}
+.chip span:before{content:"";position:absolute;left:12px;top:50%;margin-top:-10px;width:20px;height:20px;border:2px solid #8a968d;border-radius:5px;background:#fff}
+.chip input:checked+span{border-color:#14573a;background:#e6f2ea}
+.chip input:checked+span:before{background:#14573a;border-color:#14573a}
+.chip input:checked+span:after{content:"";position:absolute;left:19px;top:50%;margin-top:-8px;width:5px;height:11px;border:solid #fff;border-width:0 3px 3px 0;-webkit-transform:rotate(45deg);transform:rotate(45deg)}
+.chip input:focus+span{-webkit-box-shadow:0 0 0 3px rgba(20,87,58,.3);box-shadow:0 0 0 3px rgba(20,87,58,.3)}
+@media (max-width:340px){.chip{width:100%}}
+.msg{display:none;padding:14px;border-radius:12px;margin:14px 0;font-weight:600}
+.msg.err{display:block;background:#fdecea;color:#a12c1f;border:2px solid #c0392b}
+.msg.info{display:block;background:#e6f2ea;color:#14573a;border:2px solid #14573a}
+.done{display:none;text-align:center;padding:30px 16px}
+.done .big{font-size:56px;line-height:1}
+.done h2{color:#14573a}
+.bar{height:6px;background:#cfd8d1;position:sticky;position:-webkit-sticky;top:0;z-index:1000}
+.bar i{display:block;height:100%;width:0;background:#f2b705;-webkit-transition:width .3s;transition:width .3s}
+noscript{display:block;padding:16px;background:#fdecea;color:#a12c1f;font-weight:700}
 </style>
 </head>
 <body>
+<div class="bar"><i id="barfill"></i></div>
+<div class="top">
+  <h1>Actualización de datos del personal</h1>
+  <p>Llénalo una sola vez, toma unos 3 minutos. Los campos con * son obligatorios.</p>
+</div>
+<noscript>Necesitas activar JavaScript en tu navegador para usar este formulario.</noscript>
+
 <main>
-<h1>Actualización de datos del personal</h1>
-<p class="mute">Estamos actualizando los datos de todos los jornaleros y operarios. Llena este formulario una sola vez. Los campos con * son obligatorios.</p>
+<form id="f" novalidate autocomplete="on">
 
-<form id="f" novalidate>
-<fieldset><legend>Datos personales</legend>
-  <label for="nombre"><span class="req">Nombre completo</span><input id="nombre" type="text" autocomplete="name"></label>
-  <label for="edad"><span class="req">Edad</span><input id="edad" type="number" inputmode="numeric" min="16" max="90"></label>
-  <label for="celular"><span class="req">Celular</span><input id="celular" type="tel" inputmode="tel"></label>
-  <label for="ci1"><span class="req">Foto del carnet (frente)</span><input id="ci1" type="file" accept="image/*"><img id="p1" class="prev" alt="Vista previa frente"></label>
-  <label for="ci2">Foto del carnet (reverso)<input id="ci2" type="file" accept="image/*"><img id="p2" class="prev" alt="Vista previa reverso"></label>
-</fieldset>
-
-<fieldset><legend>Domicilio</legend>
-  <label for="dir"><span class="req">Dirección</span><textarea id="dir"></textarea></label>
-  <div>
-    <b><span class="req">Marca tu ubicación en el mapa</span></b>
-    <p class="mute" style="margin:2px 0 8px">Toca el botón para usar tu ubicación actual, o toca el mapa en el lugar de tu casa. Puedes arrastrar el marcador para corregir.</p>
-    <button type="button" class="sec" id="gps">Usar mi ubicación actual</button>
-    <div id="map" style="margin-top:8px"></div>
-    <div id="coords" class="coords" aria-live="polite">Todavía no marcaste tu ubicación.</div>
+<div class="card">
+  <h2><span class="num">1</span>Datos personales</h2>
+  <div class="field">
+    <label class="l req" for="nombre">Nombre completo</label>
+    <input id="nombre" type="text" autocomplete="name" autocapitalize="words">
+    <div class="errtxt">Escribe tu nombre completo.</div>
   </div>
-  <label for="ref"><span class="req">Referencia de domicilio</span><textarea id="ref" placeholder="Ej.: frente a la tienda, portón verde"></textarea></label>
-</fieldset>
+  <div class="field">
+    <label class="l req" for="edad">Edad</label>
+    <input id="edad" type="number" inputmode="numeric" pattern="[0-9]*" min="16" max="90">
+    <div class="errtxt">Escribe tu edad (entre 16 y 90).</div>
+  </div>
+  <div class="field">
+    <label class="l req" for="celular">Número de celular</label>
+    <input id="celular" type="tel" inputmode="tel" autocomplete="tel">
+    <div class="errtxt">Escribe un número de celular válido.</div>
+  </div>
+</div>
 
-<fieldset><legend>Persona de contacto</legend>
-  <label for="cnom"><span class="req">Nombre</span><input id="cnom" type="text"></label>
-  <label for="ctel"><span class="req">Teléfono</span><input id="ctel" type="tel" inputmode="tel"></label>
-</fieldset>
+<div class="card">
+  <h2><span class="num">2</span>Foto de tu carnet</h2>
+  <div class="field">
+    <div class="l req">Carnet (parte de adelante)</div>
+    <div class="photo" id="box1">
+      <img id="p1" alt="Foto del carnet, frente">
+      <div class="ok">✔ Foto lista</div>
+      <label class="btn sec" for="ci1" id="b1">📷 Tomar o elegir foto</label>
+      <input id="ci1" type="file" accept="image/*">
+    </div>
+    <div class="errtxt" id="e1">Falta la foto del frente del carnet.</div>
+  </div>
+  <div class="field">
+    <div class="l">Carnet (parte de atrás) <span class="hint">Opcional</span></div>
+    <div class="photo" id="box2">
+      <img id="p2" alt="Foto del carnet, reverso">
+      <div class="ok">✔ Foto lista</div>
+      <label class="btn sec" for="ci2" id="b2">📷 Tomar o elegir foto</label>
+      <input id="ci2" type="file" accept="image/*">
+    </div>
+  </div>
+</div>
 
-<fieldset><legend>Habilidades</legend>
-  <p class="mute" style="margin:0">Marca si cuentas con algún oficio o técnica.</p>
+<div class="card">
+  <h2><span class="num">3</span>Dónde vives</h2>
+  <div class="field">
+    <label class="l req" for="dir">Dirección</label>
+    <textarea id="dir" autocomplete="street-address"></textarea>
+    <div class="errtxt">Escribe tu dirección.</div>
+  </div>
+  <div class="field">
+    <div class="l req">Ubicación de tu casa</div>
+    <span class="hint" style="margin-bottom:8px">Si estás en tu casa, toca el botón verde. Si no, toca el mapa donde queda tu casa.</span>
+    <button type="button" class="btn" id="gps">📍 Usar mi ubicación actual</button>
+    <div id="map"></div>
+    <div id="coords" class="coords">Todavía no marcaste tu ubicación.</div>
+    <div class="errtxt" id="e3">Marca la ubicación de tu casa.</div>
+  </div>
+  <div class="field">
+    <label class="l req" for="ref">Referencia <span class="hint">Ej.: frente a la tienda, portón verde</span></label>
+    <textarea id="ref"></textarea>
+    <div class="errtxt">Escribe una referencia para encontrar tu casa.</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2><span class="num">4</span>Persona de contacto</h2>
+  <div class="field">
+    <span class="hint" style="margin-bottom:8px">Un familiar o conocido a quien llamar en una emergencia.</span>
+    <label class="l req" for="cnom">Nombre</label>
+    <input id="cnom" type="text" autocapitalize="words">
+    <div class="errtxt">Escribe el nombre del contacto.</div>
+  </div>
+  <div class="field">
+    <label class="l req" for="ctel">Teléfono</label>
+    <input id="ctel" type="tel" inputmode="tel">
+    <div class="errtxt">Escribe un teléfono válido.</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2><span class="num">5</span>Habilidades</h2>
+  <span class="hint" style="margin-bottom:8px">Toca las que sepas hacer. Puedes marcar varias o ninguna.</span>
   <div class="skills" id="skills"></div>
-  <label for="otras">Otras habilidades<input id="otras" type="text"></label>
-</fieldset>
+  <div class="field" style="margin-top:12px">
+    <label class="l" for="otras">Otras habilidades</label>
+    <input id="otras" type="text">
+  </div>
+</div>
 
-<div id="msg" role="status"></div>
-<button id="send" type="submit">Enviar mis datos</button>
+<div id="msg" class="msg" role="status" aria-live="polite"></div>
+<button id="send" class="btn" type="submit" style="font-size:1.2rem;padding:18px">Enviar mis datos</button>
 </form>
+
+<div class="card done" id="done">
+  <div class="big">✅</div>
+  <h2>¡Gracias!</h2>
+  <p>Tus datos fueron enviados. Ya puedes cerrar esta página.</p>
+</div>
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-// URL de la aplicación web de Google Apps Script (ver apps-script/Code.gs). Vacío = servidor local.
-const API_URL = '';
-const $ = id => document.getElementById(id);
-const SK = ['Electricista','Pintor','Albañil','Plomero','Soldador','Carpintero','Mecánico','Operador de maquinaria','Chofer'];
-$('skills').innerHTML = SK.map((s,i)=>`<label class="chip" for="sk${i}"><input type="checkbox" id="sk${i}" value="${s}">${s}</label>`).join('');
+(function(){
+// URL del backend (vacío = servidor local /api/guardar). Se reemplazará por Firebase.
+var API_URL = '';
+var SK = ['Electricista','Pintor','Albañil','Plomero','Soldador','Carpintero','Mecánico','Operador de maquinaria','Chofer','Ayudante general'];
+function $(id){ return document.getElementById(id); }
 
-// ---- Mapa (OpenStreetMap). Centro inicial: Santa Cruz de la Sierra; cámbialo si es otra ciudad.
-const map = L.map('map').setView([-17.7833, -63.1821], 12);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap'}).addTo(map);
-let marker = null, pos = null;
-function setPos(lat, lng, zoom){
-  pos = {lat, lng};
-  if (!marker) {
-    marker = L.marker([lat,lng], {draggable:true}).addTo(map);
-    marker.on('dragend', () => { const p = marker.getLatLng(); setPos(p.lat, p.lng); });
-  } else marker.setLatLng([lat,lng]);
-  if (zoom) map.setView([lat,lng], zoom);
-  const c = $('coords'); c.className = 'coords ok';
-  c.textContent = 'Ubicación marcada: ' + lat.toFixed(5) + ', ' + lng.toFixed(5);
+var h = '';
+for (var i = 0; i < SK.length; i++) h += '<label class="chip"><input type="checkbox" id="sk'+i+'"><span>'+SK[i]+'</span></label>';
+$('skills').innerHTML = h;
+
+var map = null, marker = null, pos = null;
+var photos = {ci1:null, ci2:null};
+
+// ---- Progreso
+var REQ = ['nombre','edad','celular','dir','ref','cnom','ctel'];
+function progress(){
+  var n = 0, t = REQ.length + 2;
+  for (var i = 0; i < REQ.length; i++) if ($(REQ[i]).value.replace(/\s/g,'')) n++;
+  if (pos) n++;
+  if (photos.ci1) n++;
+  $('barfill').style.width = Math.round(n / t * 100) + '%';
 }
-map.on('click', e => setPos(e.latlng.lat, e.latlng.lng));
-$('gps').onclick = () => {
-  if (!navigator.geolocation) { alert('Tu celular no permite obtener la ubicación. Toca el mapa para marcarla.'); return; }
-  $('gps').disabled = true;
-  navigator.geolocation.getCurrentPosition(
-    p => { setPos(p.coords.latitude, p.coords.longitude, 18); $('gps').disabled = false; },
-    () => { $('gps').disabled = false; alert('No se pudo obtener tu ubicación. Toca el mapa para marcarla.'); },
-    {enableHighAccuracy:true, timeout:15000});
+
+// ---- Borrador guardado en el celular (por si se corta la señal o se cierra la página)
+var DRAFT = ['nombre','edad','celular','dir','ref','cnom','ctel','otras'];
+function saveDraft(){ try { var o = {}; for (var i=0;i<DRAFT.length;i++) o[DRAFT[i]] = $(DRAFT[i]).value; localStorage.setItem('form_borrador', JSON.stringify(o)); } catch(e){} }
+function loadDraft(){ try { var o = JSON.parse(localStorage.getItem('form_borrador')||'{}'); for (var k in o) if ($(k)) $(k).value = o[k]; } catch(e){} }
+loadDraft();
+
+// ---- Validación visible
+function mark(id, bad){
+  var el = $(id), cl = el.className.replace(/\s*bad/g,'');
+  el.className = bad ? cl + ' bad' : cl;
+}
+var PHONE = /^[+\d][\d\s-]{6,}$/;
+function val(id){ return $(id).value.replace(/^\s+|\s+$/g,''); }
+function check(){
+  var bad = [], e = +val('edad');
+  var rules = [['nombre', val('nombre').length < 3], ['edad', !val('edad') || e < 16 || e > 90], ['celular', !PHONE.test(val('celular'))],
+    ['dir', !val('dir')], ['ref', !val('ref')], ['cnom', val('cnom').length < 2], ['ctel', !PHONE.test(val('ctel'))]];
+  for (var i = 0; i < rules.length; i++){ mark(rules[i][0], rules[i][1]); if (rules[i][1]) bad.push(rules[i][0]); }
+  mark('box1', !photos.ci1); $('e1').className = 'errtxt' + (photos.ci1 ? '' : ' show-err'); if (!photos.ci1) bad.push('box1');
+  $('e3').className = 'errtxt' + (pos ? '' : ' show-err'); if (!pos) bad.push('map');
+  return bad;
+}
+for (var q = 0; q < DRAFT.length; q++) (function(id){
+  $(id).addEventListener('input', function(){ saveDraft(); progress(); if ($(id).value) mark(id,false); });
+})(DRAFT[q]);
+
+// ---- Mapa
+function setPos(lat, lng, zoom){
+  pos = {lat: lat, lng: lng};
+  if (map){
+    if (!marker){
+      marker = L.marker([lat,lng], {draggable:true}).addTo(map);
+      marker.on('dragend', function(){ var p = marker.getLatLng(); setPos(p.lat, p.lng); });
+    } else marker.setLatLng([lat,lng]);
+    if (zoom) map.setView([lat,lng], zoom);
+  }
+  $('coords').className = 'coords ok';
+  $('coords').innerHTML = '✔ Ubicación marcada. Puedes arrastrar el marcador para corregir.';
+  $('e3').className = 'errtxt';
+  progress();
+}
+if (window.L){
+  map = L.map('map').setView([-17.7833, -63.1821], 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap'}).addTo(map);
+  map.on('click', function(e){ setPos(e.latlng.lat, e.latlng.lng); });
+} else {
+  $('map').style.display = 'none';
+  $('coords').innerHTML = 'El mapa no cargó. Usa el botón verde para marcar tu ubicación.';
+}
+$('gps').onclick = function(){
+  if (!navigator.geolocation){ alert('Tu celular no permite obtener la ubicación. Toca el mapa para marcarla.'); return; }
+  var b = $('gps'); b.disabled = true; b.innerHTML = 'Buscando tu ubicación…';
+  navigator.geolocation.getCurrentPosition(function(p){
+    b.disabled = false; b.innerHTML = '📍 Usar mi ubicación actual'; setPos(p.coords.latitude, p.coords.longitude, 18);
+  }, function(){
+    b.disabled = false; b.innerHTML = '📍 Usar mi ubicación actual';
+    alert('No se pudo obtener tu ubicación. Activa el GPS y da permiso, o toca el mapa donde queda tu casa.');
+  }, {enableHighAccuracy:true, timeout:20000, maximumAge:60000});
 };
 
 // ---- Fotos: se reducen a 1400 px antes de enviar
-function toDataUrl(file){
-  return new Promise((ok, fail) => {
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {
-      const k = Math.min(1, 1400 / Math.max(img.width, img.height));
-      const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.85));
-    };
-    img.onerror = () => fail(new Error('No se pudo leer la foto'));
-    img.src = url;
+function toDataUrl(file, ok, fail){
+  var U = window.URL || window.webkitURL, img = new Image(), url = U.createObjectURL(file);
+  img.onload = function(){
+    var k = Math.min(1, 1400 / Math.max(img.width, img.height));
+    var c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    U.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.85));
+  };
+  img.onerror = function(){ fail(); };
+  img.src = url;
+}
+function bindPhoto(id, n){
+  $(id).addEventListener('change', function(){
+    var f = $(id).files && $(id).files[0]; if (!f) return;
+    $('b'+n).innerHTML = 'Procesando…';
+    toDataUrl(f, function(d){
+      photos[id] = d; $('p'+n).src = d; $('box'+n).className = 'photo has';
+      $('b'+n).innerHTML = '📷 Cambiar foto'; if (n === 1) $('e1').className = 'errtxt'; progress();
+    }, function(){ $('b'+n).innerHTML = '📷 Tomar o elegir foto'; show('No se pudo leer la foto. Intenta con otra.', 'err'); });
   });
 }
-const photos = {ci1:null, ci2:null};
-['ci1','ci2'].forEach((id, i) => $(id).addEventListener('change', async () => {
-  const f = $(id).files[0], pv = $('p'+(i+1)); photos[id] = null; pv.style.display = 'none';
-  if (!f) return;
-  try { photos[id] = await toDataUrl(f); pv.src = photos[id]; pv.style.display = 'block'; }
-  catch(e){ show(e.message, 'err'); }
-}));
+bindPhoto('ci1', 1); bindPhoto('ci2', 2);
 
-function show(t, cls){ $('msg').className = 'msg ' + cls; $('msg').textContent = t; $('msg').scrollIntoView({block:'center'}); }
+function show(t, cls){ var m = $('msg'); m.className = 'msg ' + cls; m.textContent = t; try { m.scrollIntoView(false); } catch(e){} }
 
-$('f').addEventListener('submit', async ev => {
+// ---- Envío
+$('f').addEventListener('submit', function(ev){
   ev.preventDefault();
-  const v = id => $(id).value.trim();
-  if (!v('nombre')||!v('edad')||!v('celular')||!v('dir')||!v('ref')||!v('cnom')||!v('ctel')) return show('Faltan campos obligatorios.', 'err');
-  if (+v('edad') < 16 || +v('edad') > 90) return show('Revisa la edad.', 'err');
-  const tel = /^[+\d][\d\s-]{6,}$/;
-  if (!tel.test(v('celular')) || !tel.test(v('ctel'))) return show('Revisa los teléfonos: solo números.', 'err');
-  if (!pos) return show('Marca tu ubicación en el mapa.', 'err');
-  if (!photos.ci1) return show('Adjunta la foto del carnet (frente).', 'err');
-  const hab = SK.filter((s,i) => $('sk'+i).checked); if (v('otras')) hab.push(v('otras'));
-  $('send').disabled = true; show('Enviando…', 'ok');
-  try {
-    const r = await fetch(API_URL || '/api/guardar', {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({
-      nombre:v('nombre'), edad:v('edad'), celular:v('celular'), direccion:v('dir'), latitud:pos.lat, longitud:pos.lng,
-      referencia:v('ref'), contacto_nombre:v('cnom'), contacto_telefono:v('ctel'), habilidades:hab,
-      ci_frente:photos.ci1, ci_reverso:photos.ci2 })});
-    const j = await r.json().catch(()=>({}));
-    if (!r.ok || j.error || !j.ok) throw new Error(j.error || 'Error al enviar');
-    $('f').style.display = 'none'; show('Gracias, tus datos fueron enviados.', 'ok');
-  } catch(e) { show(e.message || 'No se pudo enviar. Intenta otra vez.', 'err'); $('send').disabled = false; }
+  var bad = check();
+  if (bad.length){
+    show('Falta completar ' + bad.length + (bad.length === 1 ? ' campo' : ' campos') + '. Revisa los que están en rojo.', 'err');
+    try { $(bad[0]).scrollIntoView(true); window.scrollBy(0,-70); } catch(e){}
+    return;
+  }
+  var hab = []; for (var i = 0; i < SK.length; i++) if ($('sk'+i).checked) hab.push(SK[i]);
+  if (val('otras')) hab.push(val('otras'));
+  var btn = $('send'); btn.disabled = true; btn.innerHTML = 'Enviando… no cierres la página';
+  show('Enviando tus datos y fotos. Puede tardar un poco si la señal es débil.', 'info');
+  var body = JSON.stringify({ nombre:val('nombre'), edad:val('edad'), celular:val('celular'), direccion:val('dir'), latitud:pos.lat, longitud:pos.lng,
+    referencia:val('ref'), contacto_nombre:val('cnom'), contacto_telefono:val('ctel'), habilidades:hab, ci_frente:photos.ci1, ci_reverso:photos.ci2 });
+  function fail(m){ btn.disabled = false; btn.innerHTML = 'Volver a intentar enviar'; show(m || 'No se pudo enviar. Revisa tu internet y toca el botón otra vez. Tus datos no se perdieron.', 'err'); }
+  var x = new XMLHttpRequest();
+  x.open('POST', API_URL || '/api/guardar'); x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8'); x.timeout = 120000;
+  x.onload = function(){
+    var j = {}; try { j = JSON.parse(x.responseText); } catch(e){}
+    if (x.status >= 200 && x.status < 300 && j.ok){
+      try { localStorage.removeItem('form_borrador'); } catch(e){}
+      $('f').style.display = 'none'; $('done').style.display = 'block'; $('barfill').style.width = '100%'; window.scrollTo(0,0);
+    } else fail(j.error);
+  };
+  x.onerror = x.ontimeout = function(){ fail(); };
+  x.send(body);
 });
+progress();
+})();
 </script>
 </body>
 </html>
