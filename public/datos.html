@@ -9,7 +9,7 @@
 body{margin:0;font:16px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#eef2ee;color:#1b231e}
 .top{background:#14573a;color:#fff;padding:16px}
 .top h1{margin:0;font-size:1.25rem}
-main{max-width:900px;margin:0 auto;padding:12px}
+main{max-width:none;margin:0 auto;padding:12px}
 .card{background:#fff;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 18px;background:#14573a;color:#fff;cursor:pointer}
 .btn.sec{background:#fff;color:#14573a;border:2px solid #14573a}
@@ -19,6 +19,15 @@ input{font:inherit;width:100%;padding:12px;border:2px solid #b9c3bb;border-radiu
 dl{margin:8px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 12px}
 dt{font-weight:700;color:#14573a}dd{margin:0;word-break:break-word}
 .imgs img{max-width:200px;max-height:200px;border-radius:8px;border:1px solid #ccd;margin:6px 6px 0 0}
+.dl{display:inline-block;margin:0 0 6px;font-size:.85rem;color:#14573a;font-weight:700}
+.imgs figure{display:inline-block;margin:0 8px 0 0;vertical-align:top}
+.tw{overflow:auto;max-height:78vh;background:#fff;border-radius:14px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th{position:sticky;top:0;background:#14573a;color:#fff;text-align:left;padding:10px 8px;white-space:nowrap;z-index:1}
+td{padding:8px;border-bottom:1px solid #e1e8e2;vertical-align:middle}
+tbody tr:nth-child(even){background:#f4f8f4}tbody tr:hover{background:#e6f2ea}
+td.nw{white-space:nowrap}td.w{min-width:150px;max-width:260px}td.b{font-weight:700;min-width:140px}td.c{text-align:center}
+td img{width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid #ccd;margin:0 3px;vertical-align:middle}
 .err{color:#a12c1f;font-weight:600}
 h2{margin:0;font-size:1.1rem}
 </style>
@@ -34,13 +43,14 @@ h2{margin:0;font-size:1.1rem}
   <div id="panel" style="display:none">
     <div class="card row">
       <input id="q" type="text" placeholder="Buscar por nombre, celular, banco…">
-      <button class="btn sec" id="csv">Descargar CSV</button>
+      <button class="btn sec" id="csv">Descargar todo (ZIP)</button>
       <button class="btn sec" id="out">Salir</button>
     </div>
     <div id="count" style="margin:4px 4px 0;color:#5b665f"></div>
-    <div id="list"></div>
+    <div class="tw"><table><thead><tr><th>#</th><th>Fecha</th><th>Nombre</th><th>Edad</th><th>Celular</th><th>Dirección</th><th>Referencia</th><th>Ubicación</th><th>Contacto</th><th>Tel. contacto</th><th>Habilidades</th><th>Banco</th><th>Tipo de cuenta</th><th>N.º de cuenta</th><th>QR</th><th>Carnet</th></tr></thead><tbody id="tbody"></tbody></table></div>
   </div>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -64,36 +74,54 @@ function load(){
     rows = s.docs.map(function(d){ var o = d.data(); o.id = d.id; return o; }); render();
   }).catch(function(e){ $('count').textContent = ''; $('err').textContent = 'Error: ' + e.message; $('login').style.display='block'; });
 }
-function add(dl, k, v){ var t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; if (v instanceof Node) d.appendChild(v); else d.textContent = v == null ? '' : v; dl.appendChild(t); dl.appendChild(d); }
-function img(b64){ var i = document.createElement('img'); i.src = 'data:image/jpeg;base64,' + b64; return i; }
+function safe(s){ return String(s||'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40) || 'sin_nombre'; }
+function td(tr, v, cls){ var c = document.createElement('td'); if (cls) c.className = cls; if (v instanceof Node) c.appendChild(v); else c.textContent = v == null ? '' : v; tr.appendChild(c); return c; }
+function thumb(b64, name){
+  var a = document.createElement('a'), i = document.createElement('img');
+  i.src = 'data:image/jpeg;base64,' + b64; a.href = i.src; a.download = name; a.title = 'Clic para descargar'; a.appendChild(i); return a;
+}
 function render(){
-  var q = $('q').value.toLowerCase(), box = $('list'); box.innerHTML = '';
+  var q = $('q').value.toLowerCase(), tb = $('tbody'); tb.innerHTML = '';
   var shown = rows.filter(function(r){ return !q || [r.nombre,r.celular,r.banco,r.direccion,r.habilidades,r.numero_cuenta].join(' ').toLowerCase().indexOf(q) >= 0; });
   $('count').textContent = shown.length + ' de ' + rows.length + ' registros';
-  shown.forEach(function(r){
-    var c = document.createElement('div'); c.className = 'card';
-    var h = document.createElement('h2'); h.textContent = r.nombre; c.appendChild(h);
-    var dl = document.createElement('dl');
-    add(dl,'Fecha', r.creado ? r.creado.toDate().toLocaleString('es-BO') : '');
-    add(dl,'Edad', r.edad); add(dl,'Celular', r.celular); add(dl,'Dirección', r.direccion); add(dl,'Referencia', r.referencia);
-    var a = document.createElement('a'); a.href = 'https://www.google.com/maps?q=' + r.latitud + ',' + r.longitud; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Ver en el mapa';
-    add(dl,'Ubicación', a);
-    add(dl,'Contacto', r.contacto_nombre + ' · ' + r.contacto_telefono); add(dl,'Habilidades', r.habilidades || '—');
-    add(dl,'Banco', r.banco); add(dl,'Tipo de cuenta', r.tipo_cuenta); add(dl,'N.º de cuenta', r.numero_cuenta);
-    var im = document.createElement('div'); im.className = 'imgs';
-    if (r.ci_frente) im.appendChild(img(r.ci_frente)); if (r.ci_reverso) im.appendChild(img(r.ci_reverso));
-    add(dl,'QR banco', r.qr_banco && r.qr_banco !== 'indefinido' ? img(r.qr_banco) : 'indefinido');
-    c.appendChild(dl); if (im.firstChild){ var t = document.createElement('div'); t.style.marginTop='8px'; t.textContent = 'Carnet:'; t.appendChild(im); c.appendChild(t); }
-    box.appendChild(c);
+  shown.forEach(function(r, n){
+    var tr = document.createElement('tr'), nm = safe(r.nombre);
+    td(tr, n + 1, 'c');
+    td(tr, r.creado ? r.creado.toDate().toLocaleString('es-BO') : '', 'nw');
+    td(tr, r.nombre, 'b');
+    td(tr, r.edad, 'c'); td(tr, r.celular, 'nw'); td(tr, r.direccion, 'w'); td(tr, r.referencia, 'w');
+    var a = document.createElement('a'); a.href = 'https://www.google.com/maps?q=' + r.latitud + ',' + r.longitud; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Ver mapa';
+    td(tr, a, 'nw');
+    td(tr, r.contacto_nombre, 'w'); td(tr, r.contacto_telefono, 'nw'); td(tr, r.habilidades || '—', 'w');
+    td(tr, r.banco, 'w'); td(tr, r.tipo_cuenta, 'nw'); td(tr, r.numero_cuenta, 'nw');
+    td(tr, r.qr_banco && r.qr_banco !== 'indefinido' ? thumb(r.qr_banco, nm + '_qr.jpg') : 'indefinido', 'c');
+    var ci = document.createElement('span');
+    if (r.ci_frente) ci.appendChild(thumb(r.ci_frente, nm + '_carnet_frente.jpg'));
+    if (r.ci_reverso) ci.appendChild(thumb(r.ci_reverso, nm + '_carnet_reverso.jpg'));
+    td(tr, ci, 'c');
+    tb.appendChild(tr);
   });
 }
 $('q').oninput = render;
 $('csv').onclick = function(){
-  var cols = ['creado','nombre','edad','celular','direccion','latitud','longitud','referencia','contacto_nombre','contacto_telefono','habilidades','banco','tipo_cuenta','numero_cuenta'];
+  var b = $('csv'); b.disabled = true; b.textContent = 'Preparando…';
+  var cols = ['creado','nombre','edad','celular','direccion','latitud','longitud','mapa','referencia','contacto_nombre','contacto_telefono','habilidades','banco','tipo_cuenta','numero_cuenta','qr_banco','ci_frente','ci_reverso'];
   function cell(v){ var s = String(v == null ? '' : v).replace(/\r?\n/g,' ').trim(); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g,'""') + '"'; }
-  var out = '\ufeff' + cols.join(',') + '\r\n';
-  rows.forEach(function(r){ out += cols.map(function(k){ return cell(k === 'creado' && r.creado ? r.creado.toDate().toLocaleString('es-BO') : r[k]); }).join(',') + '\r\n'; });
-  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], {type:'text/csv;charset=utf-8'})); a.download = 'datos.csv'; a.click();
+  var zip = new JSZip(), fotos = zip.folder('fotos'), out = '\ufeff' + cols.join(',') + '\r\n';
+  rows.forEach(function(r){
+    var base = safe(r.nombre) + '_' + r.id.slice(0,6), v = {};
+    function put(k, suf){ if (r[k] && r[k] !== 'indefinido'){ fotos.file(base + suf, r[k], {base64:true}); v[k] = 'fotos/' + base + suf; } else v[k] = r[k] === 'indefinido' ? 'indefinido' : ''; }
+    put('ci_frente','_carnet_frente.jpg'); put('ci_reverso','_carnet_reverso.jpg'); put('qr_banco','_qr.jpg');
+    out += cols.map(function(k){
+      if (k === 'creado') return cell(r.creado ? r.creado.toDate().toLocaleString('es-BO') : '');
+      if (k === 'mapa') return cell('https://www.google.com/maps?q=' + r.latitud + ',' + r.longitud);
+      return cell(k in v ? v[k] : r[k]);
+    }).join(',') + '\r\n';
+  });
+  zip.file('datos.csv', out);
+  zip.generateAsync({type:'blob'}).then(function(bl){
+    var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'datos_personal.zip'; a.click();
+  }).then(function(){ b.disabled = false; b.textContent = 'Descargar todo (ZIP)'; });
 };
 </script>
 </body>
