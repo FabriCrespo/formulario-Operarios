@@ -3,8 +3,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Los operarios solo pueden CREAR su registro. Nadie lee, edita ni borra desde la web.
     match /personal/{id} {
-      allow create: if request.resource.data.keys().hasAll(['nombre','edad','celular','direccion','latitud','longitud','referencia','contacto_nombre','contacto_telefono','habilidades','ci_frente','creado'])
-        && request.resource.data.keys().hasOnly(['nombre','edad','celular','direccion','latitud','longitud','referencia','contacto_nombre','contacto_telefono','habilidades','ci_frente','ci_reverso','creado'])
+      allow create: if request.resource.data.keys().hasAll(['nombre','edad','celular','direccion','latitud','longitud','referencia','contacto_nombre','contacto_telefono','habilidades','banco','tipo_cuenta','numero_cuenta','qr_banco','ci_frente','creado'])
+        && request.resource.data.keys().hasOnly(['nombre','edad','celular','direccion','latitud','longitud','referencia','contacto_nombre','contacto_telefono','habilidades','banco','tipo_cuenta','numero_cuenta','qr_banco','ci_frente','ci_reverso','creado'])
         && request.resource.data.nombre is string && request.resource.data.nombre.size() >= 3 && request.resource.data.nombre.size() <= 120
         && request.resource.data.edad is int && request.resource.data.edad >= 16 && request.resource.data.edad <= 90
         && request.resource.data.celular is string && request.resource.data.celular.size() >= 7 && request.resource.data.celular.size() <= 30
@@ -15,10 +15,17 @@ service cloud.firestore {
         && request.resource.data.habilidades is string && request.resource.data.habilidades.size() <= 500
         && request.resource.data.latitud is number && request.resource.data.latitud >= -90 && request.resource.data.latitud <= 90
         && request.resource.data.longitud is number && request.resource.data.longitud >= -180 && request.resource.data.longitud <= 180
+        && request.resource.data.banco is string && request.resource.data.banco.size() <= 80
+        && request.resource.data.tipo_cuenta is string && request.resource.data.tipo_cuenta.size() <= 40
+        && request.resource.data.numero_cuenta is string && request.resource.data.numero_cuenta.size() >= 4 && request.resource.data.numero_cuenta.size() <= 40
+        && request.resource.data.qr_banco is string && request.resource.data.qr_banco.size() <= 400000
         && request.resource.data.ci_frente is string && request.resource.data.ci_frente.size() <= 400000
         && (!('ci_reverso' in request.resource.data) || (request.resource.data.ci_reverso is string && request.resource.data.ci_reverso.size() <= 400000))
         && request.resource.data.creado is timestamp;
-      allow read, update, delete: if false;
+      // Solo estos dos administradores (con sesion de Google verificada) pueden leer.
+      allow read: if request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email in ['n.chambi@sumajyapay.com','fabrinephi04@gmail.com'];
+      allow update, delete: if false;
     }
   }
 }

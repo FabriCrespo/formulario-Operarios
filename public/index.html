@@ -24,7 +24,8 @@ label.l,div.l{display:block;font-weight:700;margin-bottom:5px}
 .hint{display:block;font-weight:400;font-size:.88rem;color:#5b665f}
 input[type=text],input[type=number],input[type=tel],textarea{display:block;width:100%;font:inherit;font-size:18px;padding:13px 12px;border:2px solid #b9c3bb;border-radius:12px;background:#fff;color:#1b231e;-webkit-appearance:none;appearance:none}
 textarea{min-height:84px;resize:vertical}
-input:focus,textarea:focus{outline:0;border-color:#14573a;-webkit-box-shadow:0 0 0 3px rgba(20,87,58,.2);box-shadow:0 0 0 3px rgba(20,87,58,.2)}
+select{display:block;width:100%;font:inherit;font-size:18px;padding:13px 12px;border:2px solid #b9c3bb;border-radius:12px;background:#fff;color:#1b231e}
+input:focus,textarea:focus,select:focus{outline:0;border-color:#14573a;-webkit-box-shadow:0 0 0 3px rgba(20,87,58,.2);box-shadow:0 0 0 3px rgba(20,87,58,.2)}
 .bad{border-color:#c0392b!important;background:#fff6f5}
 .errtxt{display:none;color:#c0392b;font-size:.9rem;font-weight:600;margin-top:4px}
 .bad+.errtxt,.show-err{display:block}
@@ -153,7 +154,35 @@ noscript{display:block;padding:16px;background:#fdecea;color:#a12c1f;font-weight
 </div>
 
 <div class="card">
-  <h2><span class="num">5</span>Habilidades</h2>
+  <h2><span class="num">5</span>Cuenta bancaria</h2>
+  <div class="field">
+    <label class="l req" for="banco">Banco</label>
+    <select id="banco"></select>
+    <div class="errtxt">Elige tu banco.</div>
+  </div>
+  <div class="field">
+    <label class="l req" for="tcuenta">Tipo de cuenta</label>
+    <select id="tcuenta"><option value="">Elige una opción</option><option>Caja de ahorro</option><option>Cuenta corriente</option><option>Otro</option></select>
+    <div class="errtxt">Elige el tipo de cuenta.</div>
+  </div>
+  <div class="field">
+    <label class="l req" for="ncuenta">Número de cuenta</label>
+    <input id="ncuenta" type="text" inputmode="numeric" autocomplete="off">
+    <div class="errtxt">Escribe tu número de cuenta.</div>
+  </div>
+  <div class="field">
+    <div class="l">QR de tu banco <span class="hint">Opcional. Si no tienes, déjalo así (queda como indefinido).</span></div>
+    <div class="photo" id="box3">
+      <img id="p3" alt="QR del banco">
+      <div class="ok">✔ QR listo</div>
+      <label class="btn sec" for="qr" id="b3">📷 Subir QR</label>
+      <input id="qr" type="file" accept="image/*">
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2><span class="num">6</span>Habilidades</h2>
   <span class="hint" style="margin-bottom:8px">Toca las que sepas hacer. Puedes marcar varias o ninguna.</span>
   <div class="skills" id="skills"></div>
   <div class="field" style="margin-top:12px">
@@ -171,6 +200,7 @@ noscript{display:block;padding:16px;background:#fdecea;color:#a12c1f;font-weight
   <h2>¡Gracias!</h2>
   <p>Tus datos fueron enviados. Ya puedes cerrar esta página.</p>
 </div>
+<p style="text-align:center;margin:24px 0 0"><a href="datos.html" style="color:#5b665f;font-size:.9rem">Ver datos (solo administradores)</a></p>
 </main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -187,10 +217,12 @@ for (var i = 0; i < SK.length; i++) h += '<label class="chip"><input type="check
 $('skills').innerHTML = h;
 
 var map = null, marker = null, pos = null;
-var photos = {ci1:null, ci2:null};
+var photos = {ci1:null, ci2:null, qr:null};
+var BANCOS = ['Banco Unión','Banco Nacional de Bolivia (BNB)','Banco Mercantil Santa Cruz','Banco de Crédito (BCP)','Banco Ganadero','Banco Económico','Banco Solidario (BancoSol)','Banco Fassil','Banco Prodem','Banco Fortaleza','Banco FIE','Banco PYME Ecofuturo','Banco Bisa','Banco Nación Argentina','Otro'];
+(function(){ var o = '<option value="">Elige tu banco</option>'; for (var i=0;i<BANCOS.length;i++) o += '<option>'+BANCOS[i]+'</option>'; $('banco').innerHTML = o; })();
 
 // ---- Progreso
-var REQ = ['nombre','edad','celular','dir','ref','cnom','ctel'];
+var REQ = ['nombre','edad','celular','dir','ref','cnom','ctel','banco','tcuenta','ncuenta'];
 function progress(){
   var n = 0, t = REQ.length + 2;
   for (var i = 0; i < REQ.length; i++) if ($(REQ[i]).value.replace(/\s/g,'')) n++;
@@ -200,7 +232,7 @@ function progress(){
 }
 
 // ---- Borrador guardado en el celular (por si se corta la señal o se cierra la página)
-var DRAFT = ['nombre','edad','celular','dir','ref','cnom','ctel','otras'];
+var DRAFT = ['nombre','edad','celular','dir','ref','cnom','ctel','otras','banco','tcuenta','ncuenta'];
 function saveDraft(){ try { var o = {}; for (var i=0;i<DRAFT.length;i++) o[DRAFT[i]] = $(DRAFT[i]).value; localStorage.setItem('form_borrador', JSON.stringify(o)); } catch(e){} }
 function loadDraft(){ try { var o = JSON.parse(localStorage.getItem('form_borrador')||'{}'); for (var k in o) if ($(k)) $(k).value = o[k]; } catch(e){} }
 loadDraft();
@@ -215,7 +247,8 @@ function val(id){ return $(id).value.replace(/^\s+|\s+$/g,''); }
 function check(){
   var bad = [], e = +val('edad');
   var rules = [['nombre', val('nombre').length < 3], ['edad', !val('edad') || e < 16 || e > 90], ['celular', !PHONE.test(val('celular'))],
-    ['dir', !val('dir')], ['ref', !val('ref')], ['cnom', val('cnom').length < 2], ['ctel', !PHONE.test(val('ctel'))]];
+    ['dir', !val('dir')], ['ref', !val('ref')], ['cnom', val('cnom').length < 2], ['ctel', !PHONE.test(val('ctel'))],
+    ['banco', !val('banco')], ['tcuenta', !val('tcuenta')], ['ncuenta', val('ncuenta').replace(/[\s-]/g,'').length < 4]];
   for (var i = 0; i < rules.length; i++){ mark(rules[i][0], rules[i][1]); if (rules[i][1]) bad.push(rules[i][0]); }
   mark('box1', !photos.ci1); $('e1').className = 'errtxt' + (photos.ci1 ? '' : ' show-err'); if (!photos.ci1) bad.push('box1');
   $('e3').className = 'errtxt' + (pos ? '' : ' show-err'); if (!pos) bad.push('map');
@@ -223,6 +256,7 @@ function check(){
 }
 for (var q = 0; q < DRAFT.length; q++) (function(id){
   $(id).addEventListener('input', function(){ saveDraft(); progress(); if ($(id).value) mark(id,false); });
+  $(id).addEventListener('change', function(){ saveDraft(); progress(); if ($(id).value) mark(id,false); });
 })(DRAFT[q]);
 
 // ---- Mapa
@@ -259,8 +293,8 @@ $('gps').onclick = function(){
   }, {enableHighAccuracy:true, timeout:20000, maximumAge:60000});
 };
 
-// ---- Fotos: se comprimen hasta pesar poco (Firestore admite 1 MB por registro)
-var MAX_CHARS = 380000;
+// ---- Fotos: se comprimen hasta pesar poco (Firestore admite 1 MB por registro; hasta 3 fotos)
+var MAX_CHARS = 270000;
 function toDataUrl(file, ok, fail){
   var U = window.URL || window.webkitURL, img = new Image(), url = U.createObjectURL(file);
   img.onload = function(){
@@ -285,11 +319,11 @@ function bindPhoto(id, n){
     $('b'+n).innerHTML = 'Procesando…';
     toDataUrl(f, function(d){
       photos[id] = d; $('p'+n).src = d; $('box'+n).className = 'photo has';
-      $('b'+n).innerHTML = '📷 Cambiar foto'; if (n === 1) $('e1').className = 'errtxt'; progress();
-    }, function(){ $('b'+n).innerHTML = '📷 Tomar o elegir foto'; show('No se pudo leer la foto. Intenta con otra.', 'err'); });
+      $('b'+n).innerHTML = n === 3 ? '📷 Cambiar QR' : '📷 Cambiar foto'; if (n === 1) $('e1').className = 'errtxt'; progress();
+    }, function(){ $('b'+n).innerHTML = n === 3 ? '📷 Subir QR' : '📷 Tomar o elegir foto'; show('No se pudo leer la foto. Intenta con otra.', 'err'); });
   });
 }
-bindPhoto('ci1', 1); bindPhoto('ci2', 2);
+bindPhoto('ci1', 1); bindPhoto('ci2', 2); bindPhoto('qr', 3);
 
 function show(t, cls){ var m = $('msg'); m.className = 'msg ' + cls; m.textContent = t; try { m.scrollIntoView(false); } catch(e){} }
 
@@ -312,9 +346,10 @@ $('f').addEventListener('submit', function(ev){
   var b64 = function(d){ return d.split(',')[1]; };
   var f = { nombre:S(val('nombre')), edad:{integerValue:String(parseInt(val('edad'),10))}, celular:S(val('celular')), direccion:S(val('dir')),
     latitud:{doubleValue:pos.lat}, longitud:{doubleValue:pos.lng}, referencia:S(val('ref')), contacto_nombre:S(val('cnom')),
-    contacto_telefono:S(val('ctel')), habilidades:S(hab.join('; ')), ci_frente:S(b64(photos.ci1)),
+    contacto_telefono:S(val('ctel')), habilidades:S(hab.join('; ')), banco:S(val('banco')), tipo_cuenta:S(val('tcuenta')), numero_cuenta:S(val('ncuenta')), ci_frente:S(b64(photos.ci1)),
     creado:{timestampValue:new Date().toISOString()} };
   if (photos.ci2) f.ci_reverso = S(b64(photos.ci2));
+  f.qr_banco = S(photos.qr ? b64(photos.qr) : 'indefinido');
   var x = new XMLHttpRequest();
   x.open('POST', 'https://firestore.googleapis.com/v1/projects/' + FB_PROJECT + '/databases/(default)/documents/personal?documentId=' + id + '&key=' + FB_KEY);
   x.setRequestHeader('Content-Type', 'application/json'); x.timeout = 120000;

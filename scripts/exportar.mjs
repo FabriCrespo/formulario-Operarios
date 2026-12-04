@@ -17,12 +17,12 @@ async function bajar(b64, name) {
   return 'fotos/' + name;
 }
 const cell = v => { let s = String(v ?? '').replace(/\r?\n/g, ' ').trim(); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-const cols = ['fecha','nombre','edad','celular','direccion','latitud','longitud','mapa','referencia','contacto_nombre','contacto_telefono','habilidades','ci_frente','ci_reverso'];
+const cols = ['fecha','nombre','edad','celular','direccion','latitud','longitud','mapa','referencia','contacto_nombre','contacto_telefono','habilidades','banco','tipo_cuenta','numero_cuenta','qr_banco','ci_frente','ci_reverso'];
 let csv = '﻿' + cols.join(',') + '\r\n';
 for (const doc of snap.docs) {
-  const d = doc.data(), f1 = await bajar(d.ci_frente, doc.id + '_frente.jpg'), f2 = await bajar(d.ci_reverso, doc.id + '_reverso.jpg');
+  const d = doc.data(), fq = d.qr_banco && d.qr_banco !== 'indefinido' ? await bajar(d.qr_banco, doc.id + '_qr.jpg') : 'indefinido', f1 = await bajar(d.ci_frente, doc.id + '_frente.jpg'), f2 = await bajar(d.ci_reverso, doc.id + '_reverso.jpg');
   csv += [d.creado.toDate().toLocaleString('es-BO'), d.nombre, d.edad, d.celular, d.direccion, d.latitud, d.longitud,
-    `https://www.google.com/maps?q=${d.latitud},${d.longitud}`, d.referencia, d.contacto_nombre, d.contacto_telefono, d.habilidades, f1, f2].map(cell).join(',') + '\r\n';
+    `https://www.google.com/maps?q=${d.latitud},${d.longitud}`, d.referencia, d.contacto_nombre, d.contacto_telefono, d.habilidades, d.banco, d.tipo_cuenta, d.numero_cuenta, fq, f1, f2].map(cell).join(',') + '\r\n';
 }
 fs.writeFileSync(path.join(OUT, 'datos.csv'), csv);
 console.log(snap.size + ' registros exportados en ' + path.resolve(OUT));

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Datos del personal</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#eef2ee;color:#1b231e}
+.top{background:#14573a;color:#fff;padding:16px}
+.top h1{margin:0;font-size:1.25rem}
+main{max-width:900px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 18px;background:#14573a;color:#fff;cursor:pointer}
+.btn.sec{background:#fff;color:#14573a;border:2px solid #14573a}
+input{font:inherit;width:100%;padding:12px;border:2px solid #b9c3bb;border-radius:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row input{flex:1;min-width:200px}
+dl{margin:8px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 12px}
+dt{font-weight:700;color:#14573a}dd{margin:0;word-break:break-word}
+.imgs img{max-width:200px;max-height:200px;border-radius:8px;border:1px solid #ccd;margin:6px 6px 0 0}
+.err{color:#a12c1f;font-weight:600}
+h2{margin:0;font-size:1.1rem}
+</style>
+</head>
+<body>
+<div class="top"><h1>Datos del personal</h1></div>
+<main>
+  <div class="card" id="login">
+    <p>Entra con tu cuenta de Google autorizada.</p>
+    <button class="btn" id="in">Entrar con Google</button>
+    <p class="err" id="err"></p>
+  </div>
+  <div id="panel" style="display:none">
+    <div class="card row">
+      <input id="q" type="text" placeholder="Buscar por nombre, celular, banco…">
+      <button class="btn sec" id="csv">Descargar CSV</button>
+      <button class="btn sec" id="out">Salir</button>
+    </div>
+    <div id="count" style="margin:4px 4px 0;color:#5b665f"></div>
+    <div id="list"></div>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:'AIzaSyBHC3F3AnTQ8f2ojt6egl0k3dQpeAaStnc', authDomain:'form-operarios.firebaseapp.com', projectId:'form-operarios'});
+var ADMINS = ['n.chambi@sumajyapay.com','fabrinephi04@gmail.com'];
+var auth = firebase.auth(), db = firebase.firestore(), rows = [];
+function $(i){ return document.getElementById(i); }
+$('in').onclick = function(){ $('err').textContent=''; auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function(e){ $('err').textContent = 'No se pudo entrar: ' + e.message; }); };
+$('out').onclick = function(){ auth.signOut(); };
+auth.onAuthStateChanged(function(u){
+  if (!u){ $('login').style.display='block'; $('panel').style.display='none'; return; }
+  if (ADMINS.indexOf((u.email||'').toLowerCase()) < 0 || !u.emailVerified){
+    $('err').textContent = 'La cuenta ' + u.email + ' no tiene acceso.'; auth.signOut(); return;
+  }
+  $('login').style.display='none'; $('panel').style.display='block'; load();
+});
+function load(){
+  $('count').textContent = 'Cargando…';
+  db.collection('personal').orderBy('creado','desc').get().then(function(s){
+    rows = s.docs.map(function(d){ var o = d.data(); o.id = d.id; return o; }); render();
+  }).catch(function(e){ $('count').textContent = ''; $('err').textContent = 'Error: ' + e.message; $('login').style.display='block'; });
+}
+function add(dl, k, v){ var t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; if (v instanceof Node) d.appendChild(v); else d.textContent = v == null ? '' : v; dl.appendChild(t); dl.appendChild(d); }
+function img(b64){ var i = document.createElement('img'); i.src = 'data:image/jpeg;base64,' + b64; return i; }
+function render(){
+  var q = $('q').value.toLowerCase(), box = $('list'); box.innerHTML = '';
+  var shown = rows.filter(function(r){ return !q || [r.nombre,r.celular,r.banco,r.direccion,r.habilidades,r.numero_cuenta].join(' ').toLowerCase().indexOf(q) >= 0; });
+  $('count').textContent = shown.length + ' de ' + rows.length + ' registros';
+  shown.forEach(function(r){
+    var c = document.createElement('div'); c.className = 'card';
+    var h = document.createElement('h2'); h.textContent = r.nombre; c.appendChild(h);
+    var dl = document.createElement('dl');
+    add(dl,'Fecha', r.creado ? r.creado.toDate().toLocaleString('es-BO') : '');
+    add(dl,'Edad', r.edad); add(dl,'Celular', r.celular); add(dl,'Dirección', r.direccion); add(dl,'Referencia', r.referencia);
+    var a = document.createElement('a'); a.href = 'https://www.google.com/maps?q=' + r.latitud + ',' + r.longitud; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Ver en el mapa';
+    add(dl,'Ubicación', a);
+    add(dl,'Contacto', r.contacto_nombre + ' · ' + r.contacto_telefono); add(dl,'Habilidades', r.habilidades || '—');
+    add(dl,'Banco', r.banco); add(dl,'Tipo de cuenta', r.tipo_cuenta); add(dl,'N.º de cuenta', r.numero_cuenta);
+    var im = document.createElement('div'); im.className = 'imgs';
+    if (r.ci_frente) im.appendChild(img(r.ci_frente)); if (r.ci_reverso) im.appendChild(img(r.ci_reverso));
+    add(dl,'QR banco', r.qr_banco && r.qr_banco !== 'indefinido' ? img(r.qr_banco) : 'indefinido');
+    c.appendChild(dl); if (im.firstChild){ var t = document.createElement('div'); t.style.marginTop='8px'; t.textContent = 'Carnet:'; t.appendChild(im); c.appendChild(t); }
+    box.appendChild(c);
+  });
+}
+$('q').oninput = render;
+$('csv').onclick = function(){
+  var cols = ['creado','nombre','edad','celular','direccion','latitud','longitud','referencia','contacto_nombre','contacto_telefono','habilidades','banco','tipo_cuenta','numero_cuenta'];
+  function cell(v){ var s = String(v == null ? '' : v).replace(/\r?\n/g,' ').trim(); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g,'""') + '"'; }
+  var out = '\ufeff' + cols.join(',') + '\r\n';
+  rows.forEach(function(r){ out += cols.map(function(k){ return cell(k === 'creado' && r.creado ? r.creado.toDate().toLocaleString('es-BO') : r[k]); }).join(',') + '\r\n'; });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], {type:'text/csv;charset=utf-8'})); a.download = 'datos.csv'; a.click();
+};
+</script>
+</body>
+</html>
